@@ -38,6 +38,7 @@ Reporta y da seguimiento a problemas de equipos, infraestructura o servicios.
 - [x] Logs para ciclo de vida de la aplicacion
 - [x] Mensaje con RememberSaveable
 - [x] Implementacion de ViewModel
+- [x] Conexión a base de datos local
 
 ## Cómo abrir el proyecto en Android Studio
 
