@@ -1,5 +1,6 @@
 package sv.edu.utec.etps1.registroincidencias.ui.theme
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,24 +11,35 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
@@ -40,6 +52,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import sv.edu.utec.etps1.registroincidencias.BuildConfig
 import sv.edu.utec.etps1.registroincidencias.R
 import androidx.lifecycle.viewmodel.compose.viewModel
+import sv.edu.utec.etps1.registroincidencias.entity.Incidencia
 
 @Composable
 fun RegistroIncidenciasApp(
@@ -52,7 +65,7 @@ fun RegistroIncidenciasApp(
 
     val listaIncidencias by vm.incidencias.collectAsStateWithLifecycle()
     var mostrarAcelerometro by rememberSaveable { mutableStateOf(false) }
-
+    var incidenciaParaEliminar by remember { mutableStateOf<Incidencia?>(null) }
     Box(modifier = Modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
@@ -96,16 +109,70 @@ fun RegistroIncidenciasApp(
                             Text(text = stringResource(R.string.no_record))
                         } else {
                             LazyColumn {
-                                items(listaIncidencias.size) { incidencia ->
-                                    Text(
-                                        text = "${listaIncidencias[incidencia].titulo} | ${listaIncidencias[incidencia].prioridad}",
-                                        fontWeight = FontWeight.Bold
+                                items(listaIncidencias, key = { it.id }) { incidencia ->
+                                    val dismissState = rememberSwipeToDismissBoxState(
+                                        confirmValueChange = { valor ->
+                                            when (valor) {
+                                                SwipeToDismissBoxValue.EndToStart -> {
+                                                    incidenciaParaEliminar = incidencia
+                                                    false
+                                                }
+                                                SwipeToDismissBoxValue.StartToEnd -> {
+                                                    vm.prepararEdicion(incidencia)
+                                                    false
+                                                }
+                                                else -> {
+                                                    false
+                                                }
+                                            }
+                                        }
                                     )
-                                    Text(
-                                        text = listaIncidencias[incidencia].descripcion,
-                                        style = MaterialTheme.typography.bodySmall
-                                    )
-                                    HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+
+                                    SwipeToDismissBox(
+                                        state = dismissState,
+                                        enableDismissFromStartToEnd = true,
+                                        enableDismissFromEndToStart = true,
+                                        backgroundContent = {
+                                            val direccion = dismissState.dismissDirection
+                                            val colorFondo = when (direccion) {
+                                                SwipeToDismissBoxValue.StartToEnd -> MaterialTheme.colorScheme.primary
+                                                SwipeToDismissBoxValue.EndToStart -> MaterialTheme.colorScheme.error
+                                                else -> Color.Transparent
+                                            }
+
+                                            val alineacion = when (direccion) {
+                                                SwipeToDismissBoxValue.StartToEnd -> Alignment.CenterStart
+                                                SwipeToDismissBoxValue.EndToStart -> Alignment.CenterEnd
+                                                else -> Alignment.Center
+                                            }
+
+                                            Box(
+                                                modifier = Modifier
+                                                    .fillMaxSize()
+                                                    .background(colorFondo)
+                                                    .padding(horizontal = 3.dp),
+                                                contentAlignment = alineacion
+                                            ) {
+                                                Icon(
+                                                    imageVector = if (direccion == SwipeToDismissBoxValue.StartToEnd) Icons.Default.Edit else Icons.Default.Delete,
+                                                    contentDescription = null,
+                                                    tint = Color.White
+                                                )
+                                            }
+                                        }
+                                    ) {
+                                        Card(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(vertical = 4.dp),
+                                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                                        ) {
+                                            Column(modifier = Modifier.padding(6.dp)) {
+                                                Text(text = "${incidencia.titulo} | ${incidencia.prioridad}", fontWeight = FontWeight.Bold)
+                                                Text(text = incidencia.descripcion, style = MaterialTheme.typography.bodySmall)
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -189,19 +256,47 @@ fun RegistroIncidenciasApp(
                 onClick = {
                     if (vm.titulo.isNotBlank() && vm.descripcion.isNotBlank() && vm.prioridad.isNotBlank()) {
                         val tituloGuardado = vm.titulo
-
                         vm.guardarIncidencia()
-
+                        vm.limpiarFormulario()
                         mensaje = "Incidencia '$tituloGuardado' guardada exitosamente."
                     } else {
                         ctx.getString(R.string.invalid_report_label)
                     }
                 }
             ) {
-                Text(text = stringResource(R.string.make_report))
+                Text(text = if (vm.idEditando != null) stringResource(R.string.update_report) else stringResource(R.string.make_report))
             }
         }
-
+        if (incidenciaParaEliminar != null) {
+            AlertDialog(
+                onDismissRequest = {
+                    incidenciaParaEliminar = null
+                },
+                title = { Text(text = "Confirmar eliminación") },
+                text = {
+                    Text(text = "¿Estás seguro de que deseas eliminar la incidencia \"${incidenciaParaEliminar?.titulo}\"? Esta acción no se puede deshacer.")
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            incidenciaParaEliminar?.let { vm.eliminarIncidencia(it) }
+                            incidenciaParaEliminar = null
+                        }
+                    ) {
+                        Text(text = "Eliminar", color = MaterialTheme.colorScheme.error)
+                    }
+                },
+                dismissButton = {
+                    TextButton(
+                        onClick = {
+                            incidenciaParaEliminar = null
+                        }
+                    ) {
+                        Text(text = "Cancelar")
+                    }
+                }
+            )
+        }
         Text(
             text = stringResource(R.string.version, BuildConfig.VERSION_NAME),
             modifier = Modifier

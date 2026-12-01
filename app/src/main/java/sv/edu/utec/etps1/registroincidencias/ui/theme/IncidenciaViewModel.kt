@@ -55,21 +55,25 @@ class IncidenciaViewModel(
         )
 
     fun guardarIncidencia() {
-        if (titulo.isBlank() || descripcion.isBlank() || prioridad.isBlank()) {
-            return
-        }
-
-        val nuevaIncidencia = Incidencia(
-            titulo = titulo,
-            descripcion = descripcion,
-            prioridad = prioridad
-        )
+        if (titulo.isBlank() || descripcion.isBlank() || prioridad.isBlank()) return
 
         viewModelScope.launch {
-            dao.insertar(nuevaIncidencia)
+            if (idEditando != null) {
+                val incidenciaActualizada = Incidencia(
+                    id = idEditando!!,
+                    titulo = titulo,
+                    descripcion = descripcion,
+                    prioridad = prioridad
+                )
+                dao.actualizar(incidenciaActualizada)
+                idEditando = null
+            } else {
+                dao.insertar(Incidencia(titulo = titulo, descripcion = descripcion, prioridad = prioridad))
+            }
             limpiarFormulario()
         }
     }
+
 
     companion object {
         val Factory: ViewModelProvider.Factory = viewModelFactory {
@@ -79,5 +83,21 @@ class IncidenciaViewModel(
                 IncidenciaViewModel(database.incidenciaDao())
             }
         }
+    }
+
+    var idEditando by mutableStateOf<Int?>(null)
+        private set
+
+    fun eliminarIncidencia(incidencia: Incidencia) {
+        viewModelScope.launch {
+            dao.eliminar(incidencia)
+        }
+    }
+
+    fun prepararEdicion(incidencia: Incidencia) {
+        idEditando = incidencia.id
+        titulo = incidencia.titulo
+        descripcion = incidencia.descripcion
+        prioridad = incidencia.prioridad
     }
 }
