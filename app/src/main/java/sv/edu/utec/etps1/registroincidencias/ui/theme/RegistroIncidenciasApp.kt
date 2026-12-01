@@ -9,14 +9,17 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -28,22 +31,27 @@ import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import sv.edu.utec.etps1.registroincidencias.BuildConfig
 import sv.edu.utec.etps1.registroincidencias.R
 import androidx.lifecycle.viewmodel.compose.viewModel
 
 @Composable
 fun RegistroIncidenciasApp(
-    vm: IncidenciaViewModel = viewModel()
+    vm: IncidenciaViewModel = viewModel(factory = IncidenciaViewModel.Factory)
 ) {
-    val mensajeInicial = stringResource(R.string.no_record)
+    val mensajeInicial = stringResource(R.string.wellcome)
     val ctx = LocalContext.current
     val focusManager = LocalFocusManager.current
     var mensaje by rememberSaveable { mutableStateOf(mensajeInicial) }
+
+    val listaIncidencias by vm.incidencias.collectAsStateWithLifecycle()
+    var mostrarAcelerometro by rememberSaveable { mutableStateOf(false) }
 
     Box(modifier = Modifier.fillMaxSize()) {
         Column(
@@ -52,29 +60,63 @@ fun RegistroIncidenciasApp(
                 .padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text(
-                text = stringResource(R.string.title),
-                style = MaterialTheme.typography.headlineMedium
-            )
+
+                Text(
+                    text = stringResource(  R.string.title ),
+                    style = MaterialTheme.typography.headlineMedium
+                )
             Spacer(modifier = Modifier.height(12.dp))
             Text(text = stringResource(R.string.sub_title))
             Spacer(modifier = Modifier.height(24.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End
+            ) {
+                TextButton(
+                    onClick = { mostrarAcelerometro = !mostrarAcelerometro }
+                ) {
+                    Text(text = if (mostrarAcelerometro) "Ocultar Acelerómetro" else "Mostrar Acelerómetro")
+                }
+            }
 
             Box(modifier = Modifier.weight(1f)) {
                 Card(modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(16.dp)) {
                         Text(
-                            text = stringResource(R.string.initial_state),
+                            text = "Incidencias Guardadas",
                             style = MaterialTheme.typography.titleMedium
                         )
                         Spacer(modifier = Modifier.height(8.dp))
-                        Text(text = mensaje)
+
+                        Text(text = mensaje, style = MaterialTheme.typography.bodySmall)
+                        Spacer(modifier = Modifier.height(8.dp))
+
+                        if (listaIncidencias.isEmpty()) {
+                            Text(text = stringResource(R.string.no_record))
+                        } else {
+                            LazyColumn {
+                                items(listaIncidencias.size) { incidencia ->
+                                    Text(
+                                        text = "${listaIncidencias[incidencia].titulo} | ${listaIncidencias[incidencia].prioridad}",
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Text(
+                                        text = listaIncidencias[incidencia].descripcion,
+                                        style = MaterialTheme.typography.bodySmall
+                                    )
+                                    HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+                                }
+                            }
+                        }
                     }
                 }
             }
             Spacer(modifier = Modifier.height(24.dp))
-            AcelerometroCard()
-            Spacer(modifier = Modifier.height(24.dp))
+            if (mostrarAcelerometro) {
+                AcelerometroCard()
+                Spacer(modifier = Modifier.height(16.dp))
+            }
 
             OutlinedTextField(
                 value = vm.titulo,
@@ -145,9 +187,12 @@ fun RegistroIncidenciasApp(
 
             Button(
                 onClick = {
-                    mensaje = if (vm.titulo.isNotBlank()) {
-                        val prioridadTexto = if (vm.prioridad.isNotBlank()) " | Prioridad: ${vm.prioridad}" else ""
-                        ctx.getString(R.string.prepared_report_label, vm.titulo) + prioridadTexto
+                    if (vm.titulo.isNotBlank() && vm.descripcion.isNotBlank() && vm.prioridad.isNotBlank()) {
+                        val tituloGuardado = vm.titulo
+
+                        vm.guardarIncidencia()
+
+                        mensaje = "Incidencia '$tituloGuardado' guardada exitosamente."
                     } else {
                         ctx.getString(R.string.invalid_report_label)
                     }

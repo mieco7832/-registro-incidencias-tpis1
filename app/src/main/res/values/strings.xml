@@ -12,4 +12,5 @@
     <string name="version">Version %1$s</string>
     <string name="selected_priority">Prioridad seleccionada: %1$s</string>
     <string name="none">Ninguna</string>
+    <string name="wellcome">Las nuevas incidencias aparecen al inicio</string>
 </resources>
